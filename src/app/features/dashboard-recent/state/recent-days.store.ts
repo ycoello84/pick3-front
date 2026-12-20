@@ -1,5 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Pick3AnalyticsRepository } from '../../../domain/repositories/pick3-analytics.repository';
 import { GlobalContextStore } from '../../../core/state/global-context.store';
 
@@ -10,16 +9,18 @@ export class RecentDaysStore {
 
   readonly daysWindow = signal<number>(15);
 
-  readonly summaryResource = rxResource({
-    request: () => ({
+  readonly summaryResource = resource({
+    params: () => ({
       days: this.daysWindow(),
       draw: this.globalContext.drawFilter()
     }),
-    stream: async ({ request }: any) =>
-      this.repository.getRecentDaysSummary(request.days, request.draw as 'all' | 'dia' | 'noche')
-  } as any);
+    loader: ({ params }) =>
+      this.repository.getRecentDaysSummary(params.days, params.draw as 'all' | 'dia' | 'noche')
+  });
 
-  readonly data = computed(() => this.summaryResource.value() ?? null);
+  readonly data = computed(() =>
+    this.summaryResource.hasValue() ? this.summaryResource.value() : null
+  );
   readonly isLoading = this.summaryResource.isLoading;
   readonly error = this.summaryResource.error;
 

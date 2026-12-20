@@ -1,5 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Pick3AnalyticsRepository } from '../../../domain/repositories/pick3-analytics.repository';
 
 type QueryType = 'MONTH_AND_DAY' | 'MONTH_ONLY' | 'DAY_ONLY';
@@ -13,18 +12,20 @@ export class DateSummaryStore {
   readonly queryType = signal<QueryType>('MONTH_AND_DAY');
   readonly draw = signal<'all' | 'dia' | 'noche'>('all');
 
-  readonly summaryResource = rxResource({
-    request: () => ({
+  readonly summaryResource = resource({
+    params: () => ({
       mes: this.mes(),
       dia: this.dia(),
       draw: this.draw(),
       queryType: this.queryType()
     }),
-    stream: async ({ request }: any) =>
-      this.repository.getDateSummary(request.mes, request.dia, request.draw as 'all' | 'dia' | 'noche', request.queryType)
-  } as any);
+    loader: ({ params }) =>
+      this.repository.getDateSummary(params.mes, params.dia, params.draw, params.queryType)
+  });
 
-  readonly data = computed(() => this.summaryResource.value() ?? null);
+  readonly data = computed(() =>
+    this.summaryResource.hasValue() ? this.summaryResource.value() : null
+  );
   readonly isLoading = this.summaryResource.isLoading;
   readonly error = this.summaryResource.error;
 

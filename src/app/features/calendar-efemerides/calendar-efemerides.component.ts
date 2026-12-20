@@ -139,7 +139,7 @@ type QueryType = 'MONTH_AND_DAY' | 'MONTH_ONLY' | 'DAY_ONLY';
                 </div>
             </ng-container>
 
-            <p-skeleton *ngIf="store.isLoading" class="calendar-skeleton"></p-skeleton>
+            <p-skeleton *ngIf="store.isLoading()" class="calendar-skeleton"></p-skeleton>
         </div>
     `,
     styles: [`

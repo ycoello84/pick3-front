@@ -100,45 +100,51 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
                     ></app-kpi-stat-card>
                 </div>
 
-                <p-tabs>
-                    <p-tab header="Decenas">
-                        <div class="thermal-grid">
-                            <div
-                                *ngFor="let d of data.decenas.digitsDetail"
-                                class="thermal-card"
-                                (click)="onDigitClick(d.digit, 'decena')"
-                            >
-                                <div class="thermal-digit">{{ d.digit | padTwoDigits }}</div>
-                                <app-thermal-badge [status]="d.status"></app-thermal-badge>
-                                <div class="thermal-delay">
-                                    <span class="delay-label">Atraso</span>
-                                    <span class="delay-value">{{ d.drawsSinceLastSeen }}</span>
-                                </div>
-                                <div class="thermal-last">
-                                    Último: {{ d.lastSeenDate | safeDrawDate : 'short' }} {{ d.lastSeenDraw | padTwoDigits }}
-                                </div>
-                            </div>
-                        </div>
-                    </p-tab>
-                    <p-tab header="Unidades">
-                        <div class="thermal-grid">
-                            <div
-                                *ngFor="let u of data.unidades.digitsDetail"
-                                class="thermal-card"
-                                (click)="onDigitClick(u.digit, 'unidad')"
-                            >
-                                <div class="thermal-digit">{{ u.digit | padTwoDigits }}</div>
-                                <app-thermal-badge [status]="u.status"></app-thermal-badge>
-                                <div class="thermal-delay">
-                                    <span class="delay-label">Atraso</span>
-                                    <span class="delay-value">{{ u.drawsSinceLastSeen }}</span>
-                                </div>
-                                <div class="thermal-last">
-                                    Último: {{ u.lastSeenDate | safeDrawDate : 'short' }} {{ u.lastSeenDraw | padTwoDigits }}
+                <p-tabs value="0">
+                    <p-tablist>
+                        <p-tab value="0">Decenas</p-tab>
+                        <p-tab value="1">Unidades</p-tab>
+                    </p-tablist>
+                    <p-tabpanels>
+                        <p-tabpanel value="0">
+                            <div class="thermal-grid">
+                                <div
+                                    *ngFor="let d of data.decenas.digitsDetail"
+                                    class="thermal-card"
+                                    (click)="onDigitClick(d.digit, 'decena')"
+                                >
+                                    <div class="thermal-digit">{{ d.digit | padTwoDigits }}</div>
+                                    <app-thermal-badge [status]="d.status"></app-thermal-badge>
+                                    <div class="thermal-delay">
+                                        <span class="delay-label">Atraso</span>
+                                        <span class="delay-value">{{ d.drawsSinceLastSeen }}</span>
+                                    </div>
+                                    <div class="thermal-last">
+                                        Último: {{ d.lastSeenDate | safeDrawDate : 'short' }} {{ d.lastSeenDraw | padTwoDigits }}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </p-tab>
+                        </p-tabpanel>
+                        <p-tabpanel value="1">
+                            <div class="thermal-grid">
+                                <div
+                                    *ngFor="let u of data.unidades.digitsDetail"
+                                    class="thermal-card"
+                                    (click)="onDigitClick(u.digit, 'unidad')"
+                                >
+                                    <div class="thermal-digit">{{ u.digit | padTwoDigits }}</div>
+                                    <app-thermal-badge [status]="u.status"></app-thermal-badge>
+                                    <div class="thermal-delay">
+                                        <span class="delay-label">Atraso</span>
+                                        <span class="delay-value">{{ u.drawsSinceLastSeen }}</span>
+                                    </div>
+                                    <div class="thermal-last">
+                                        Último: {{ u.lastSeenDate | safeDrawDate : 'short' }} {{ u.lastSeenDraw | padTwoDigits }}
+                                    </div>
+                                </div>
+                            </div>
+                        </p-tabpanel>
+                    </p-tabpanels>
                 </p-tabs>
 
                 <div class="charts-row">
@@ -202,7 +208,7 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
                 </div>
             </ng-container>
 
-            <p-skeleton *ngIf="store.isLoading" class="dashboard-skeleton"></p-skeleton>
+            <p-skeleton *ngIf="store.isLoading()" class="dashboard-skeleton"></p-skeleton>
         </div>
     `,
     styles: [`

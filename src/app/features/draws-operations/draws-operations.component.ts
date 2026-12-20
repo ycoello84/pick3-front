@@ -48,6 +48,7 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
                             <label class="form-label">Fecha del Sorteo</label>
                             <p-datepicker
                                 [(ngModel)]="drawDate"
+                                name="drawDate"
                                 inputId="drawDate"
                                 dateFormat="yy-mm-dd"
                                 [showIcon]="true"
@@ -59,6 +60,7 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
                             <label class="form-label">Tipo de Turno</label>
                             <p-selectbutton
                                 [(ngModel)]="drawType"
+                                name="drawType"
                                 [options]="drawTypeOptions"
                                 optionLabel="label"
                                 optionValue="value"
@@ -71,6 +73,7 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
                             <label class="form-label">Número (3 dígitos)</label>
                             <p-inputOtp
                                 [(ngModel)]="drawNumber"
+                                name="drawNumber"
                                 inputId="drawNumber"
                                 [length]="3"
                                 [mask]="true"
@@ -83,6 +86,7 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
                             <label class="form-label">Fireball (opcional)</label>
                             <p-inputnumber
                                 [(ngModel)]="drawFireball"
+                                name="drawFireball"
                                 inputId="drawFireball"
                                 [min]="0"
                                 [max]="9"

@@ -1,8 +1,9 @@
-import { inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 export type DrawFilter = 'all' | 'dia' | 'noche';
 
+@Injectable({ providedIn: 'root' })
 export class GlobalContextStore {
   private readonly router = inject(Router);
 

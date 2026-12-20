@@ -1,5 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Pick3AnalyticsRepository } from '../../../domain/repositories/pick3-analytics.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -9,15 +8,19 @@ export class ConsecutiveStore {
   readonly first = signal<string>('');
   readonly second = signal<string>('');
 
-  readonly analysisResource = rxResource({
-    request: () => ({ first: this.first(), second: this.second() }),
-    stream: async ({ request }: any) =>
-      request.first && request.second
-        ? this.repository.getConsecutiveAnalysis(request.first, request.second)
-        : null
-  } as any);
+  readonly analysisResource = resource({
+    params: () => {
+      const first = this.first().trim();
+      const second = this.second().trim();
+      return first && second ? { first, second } : undefined;
+    },
+    loader: ({ params }) =>
+      this.repository.getConsecutiveAnalysis(params.first, params.second)
+  });
 
-  readonly data = computed(() => this.analysisResource.value() ?? null);
+  readonly data = computed(() =>
+    this.analysisResource.hasValue() ? this.analysisResource.value() : null
+  );
   readonly isLoading = this.analysisResource.isLoading;
   readonly error = this.analysisResource.error;
 

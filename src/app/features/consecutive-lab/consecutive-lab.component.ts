@@ -61,94 +61,101 @@ import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pi
             </div>
 
             <ng-container *ngIf="data && !store.error()">
-                <p-tabs>
-                    <p-tab header="Secuencia de Números">
-                        <div class="analysis-panel">
-                            <div class="pattern-summary">
-                                <span class="pattern-label">Secuencia:</span>
-                                <span class="pattern-value">{{ data.numberSummary.sequence }}</span>
-                                <span class="pattern-label">Total ocurrencias:</span>
-                                <span class="pattern-value">{{ data.numberSummary.totalOccurrences }}</span>
-                                <span class="pattern-label">Con tercer sorteo:</span>
-                                <span class="pattern-value">{{ data.numberSummary.totalWithNextDraw }}</span>
-                            </div>
-                            <div class="prediction-pod">
-                                <div class="pred-card">
-                                    <div class="pred-label">D3 Número</div>
-                                    <div class="pred-value">{{ data.numberSummary.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
-                                    <div class="pred-pct">{{ data.numberSummary.mostFrequentNextNumber.percentage }}%</div>
+                <p-tabs value="0">
+                    <p-tablist>
+                        <p-tab value="0">Secuencia de Números</p-tab>
+                        <p-tab value="1">Decenas</p-tab>
+                        <p-tab value="2">Unidades</p-tab>
+                    </p-tablist>
+                    <p-tabpanels>
+                        <p-tabpanel value="0">
+                            <div class="analysis-panel">
+                                <div class="pattern-summary">
+                                    <span class="pattern-label">Secuencia:</span>
+                                    <span class="pattern-value">{{ data.numberSummary.sequence }}</span>
+                                    <span class="pattern-label">Total ocurrencias:</span>
+                                    <span class="pattern-value">{{ data.numberSummary.totalOccurrences }}</span>
+                                    <span class="pattern-label">Con tercer sorteo:</span>
+                                    <span class="pattern-value">{{ data.numberSummary.totalWithNextDraw }}</span>
                                 </div>
-                                <div class="pred-card">
-                                    <div class="pred-label">D3 Decena</div>
-                                    <div class="pred-value">{{ data.numberSummary.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
-                                    <div class="pred-pct">{{ data.numberSummary.mostFrequentNextDecena.percentage }}%</div>
+                                <div class="prediction-pod">
+                                    <div class="pred-card">
+                                        <div class="pred-label">D3 Número</div>
+                                        <div class="pred-value">{{ data.numberSummary.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
+                                        <div class="pred-pct">{{ data.numberSummary.mostFrequentNextNumber.percentage }}%</div>
+                                    </div>
+                                    <div class="pred-card">
+                                        <div class="pred-label">D3 Decena</div>
+                                        <div class="pred-value">{{ data.numberSummary.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
+                                        <div class="pred-pct">{{ data.numberSummary.mostFrequentNextDecena.percentage }}%</div>
+                                    </div>
+                                    <div class="pred-card">
+                                        <div class="pred-label">D3 Unidad</div>
+                                        <div class="pred-value">{{ data.numberSummary.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
+                                        <div class="pred-pct">{{ data.numberSummary.mostFrequentNextUnidad.percentage }}%</div>
+                                    </div>
                                 </div>
-                                <div class="pred-card">
-                                    <div class="pred-label">D3 Unidad</div>
-                                    <div class="pred-value">{{ data.numberSummary.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
-                                    <div class="pred-pct">{{ data.numberSummary.mostFrequentNextUnidad.percentage }}%</div>
+                                <div class="occurrences-section">
+                                    <h4>Historial Encadenado</h4>
+                                    <p-timeline [value]="data.numberSummary.occurrences" [align]="align">
+                                        <ng-template pTemplate="marker" let-event>
+                                            <div class="timeline-marker" [class]="'status-' + event.status">{{ event.status === 'complete' ? '✓' : '?' }}</div>
+                                        </ng-template>
+                                        <ng-template pTemplate="content" let-event>
+                                            <div class="timeline-content">
+                                                <div class="event-step">
+                                                    <span class="step-label">Sorteo 1</span>
+                                                    <app-lottery-ball [value]="event.draw1.number"></app-lottery-ball>
+                                                    <app-draw-shift-badge [shift]="event.draw1.drawType"></app-draw-shift-badge>
+                                                    <span class="event-date">{{ event.draw1.drawDate | safeDrawDate : 'short' }}</span>
+                                                </div>
+                                                <div class="event-arrow">➔</div>
+                                                <div class="event-step">
+                                                    <span class="step-label">Sorteo 2</span>
+                                                    <app-lottery-ball [value]="event.draw2.number"></app-lottery-ball>
+                                                    <app-draw-shift-badge [shift]="event.draw2.drawType"></app-draw-shift-badge>
+                                                    <span class="event-date">{{ event.draw2.drawDate | safeDrawDate : 'short' }}</span>
+                                                </div>
+                                                <div class="event-arrow">➔</div>
+                                                <div class="event-step" [class]="'event-result-' + event.status">
+                                                    <span class="step-label">Sorteo 3</span>
+                                                    <span *ngIf="event.draw3" class="result-ball">
+                                                        <app-lottery-ball [value]="event.draw3.number"></app-lottery-ball>
+                                                    </span>
+                                                    <span *ngIf="!event.draw3" class="result-pending">Pendiente</span>
+                                                    <span class="event-date">{{ event.draw3 ? (event.draw3.drawDate | safeDrawDate : 'short') : '' }}</span>
+                                                </div>
+                                            </div>
+                                        </ng-template>
+                                    </p-timeline>
                                 </div>
                             </div>
-                            <div class="occurrences-section">
-                                <h4>Historial Encadenado</h4>
-                                <p-timeline [value]="data.numberSummary.occurrences" [align]="align">
-                                    <ng-template pTemplate="marker" let-event>
-                                        <div class="timeline-marker" [class]="'status-' + event.status">{{ event.status === 'complete' ? '✓' : '?' }}</div>
-                                    </ng-template>
-                                    <ng-template pTemplate="content" let-event>
-                                        <div class="timeline-content">
-                                            <div class="event-step">
-                                                <span class="step-label">Sorteo 1</span>
-                                                <app-lottery-ball [value]="event.draw1.number"></app-lottery-ball>
-                                                <app-draw-shift-badge [shift]="event.draw1.drawType"></app-draw-shift-badge>
-                                                <span class="event-date">{{ event.draw1.drawDate | safeDrawDate : 'short' }}</span>
-                                            </div>
-                                            <div class="event-arrow">➔</div>
-                                            <div class="event-step">
-                                                <span class="step-label">Sorteo 2</span>
-                                                <app-lottery-ball [value]="event.draw2.number"></app-lottery-ball>
-                                                <app-draw-shift-badge [shift]="event.draw2.drawType"></app-draw-shift-badge>
-                                                <span class="event-date">{{ event.draw2.drawDate | safeDrawDate : 'short' }}</span>
-                                            </div>
-                                            <div class="event-arrow">➔</div>
-                                            <div class="event-step" [class]="'event-result-' + event.status">
-                                                <span class="step-label">Sorteo 3</span>
-                                                <span *ngIf="event.draw3" class="result-ball">
-                                                    <app-lottery-ball [value]="event.draw3.number"></app-lottery-ball>
-                                                </span>
-                                                <span *ngIf="!event.draw3" class="result-pending">Pendiente</span>
-                                                <span class="event-date">{{ event.draw3 ? (event.draw3.drawDate | safeDrawDate : 'short') : '' }}</span>
-                                            </div>
-                                        </div>
-                                    </ng-template>
-                                </p-timeline>
+                        </p-tabpanel>
+                        <p-tabpanel value="1">
+                            <div class="summary-tab">
+                                <h4>Decena {{ data.decenaSummary.sequence.charAt(0) }} → {{ data.decenaSummary.sequence.charAt(2) }}</h4>
+                                <div class="pred-card">
+                                    <div class="pred-label">Decena siguiente más probable</div>
+                                    <div class="pred-value">{{ data.decenaSummary.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
+                                    <div class="pred-pct">{{ data.decenaSummary.mostFrequentNextDecena.percentage }}%</div>
+                                </div>
                             </div>
-                        </div>
-                    </p-tab>
-                    <p-tab header="Decenas">
-                        <div class="summary-tab">
-                            <h4>Decena {{ data.decenaSummary.sequence.charAt(0) }} → {{ data.decenaSummary.sequence.charAt(2) }}</h4>
-                            <div class="pred-card">
-                                <div class="pred-label">Decena siguiente más probable</div>
-                                <div class="pred-value">{{ data.decenaSummary.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
-                                <div class="pred-pct">{{ data.decenaSummary.mostFrequentNextDecena.percentage }}%</div>
+                        </p-tabpanel>
+                        <p-tabpanel value="2">
+                            <div class="summary-tab">
+                                <h4>Unidad {{ data.unidadSummary.sequence.charAt(0) }} → {{ data.unidadSummary.sequence.charAt(2) }}</h4>
+                                <div class="pred-card">
+                                    <div class="pred-label">Unidad siguiente más probable</div>
+                                    <div class="pred-value">{{ data.unidadSummary.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
+                                    <div class="pred-pct">{{ data.unidadSummary.mostFrequentNextUnidad.percentage }}%</div>
+                                </div>
                             </div>
-                        </div>
-                    </p-tab>
-                    <p-tab header="Unidades">
-                        <div class="summary-tab">
-                            <h4>Unidad {{ data.unidadSummary.sequence.charAt(0) }} → {{ data.unidadSummary.sequence.charAt(2) }}</h4>
-                            <div class="pred-card">
-                                <div class="pred-label">Unidad siguiente más probable</div>
-                                <div class="pred-value">{{ data.unidadSummary.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
-                                <div class="pred-pct">{{ data.unidadSummary.mostFrequentNextUnidad.percentage }}%</div>
-                            </div>
-                        </div>
-                    </p-tab>
+                        </p-tabpanel>
+                    </p-tabpanels>
                 </p-tabs>
             </ng-container>
 
-            <p-skeleton *ngIf="store.isLoading" class="consecutive-skeleton"></p-skeleton>
+            <p-skeleton *ngIf="store.isLoading()" class="consecutive-skeleton"></p-skeleton>
         </div>
     `,
     styles: [`

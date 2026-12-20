@@ -71,77 +71,84 @@ import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-s
                     </div>
                 </div>
 
-                <p-tabs>
-                    <p-tab header="¿Qué sale DESPUÉS?">
-                        <div class="transition-panel">
-                            <div class="summary-cards">
-                                <div class="transition-card">
-                                    <div class="transition-label">Número más probable</div>
-                                    <div class="transition-value">{{ data.nextTransitions.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextNumber.percentage }}%</div>
+                <p-tabs value="0">
+                    <p-tablist>
+                        <p-tab value="0">¿Qué sale DESPUÉS?</p-tab>
+                        <p-tab value="1">¿Qué salió ANTES?</p-tab>
+                        <p-tab value="2">Heatmap de Transición</p-tab>
+                    </p-tablist>
+                    <p-tabpanels>
+                        <p-tabpanel value="0">
+                            <div class="transition-panel">
+                                <div class="summary-cards">
+                                    <div class="transition-card">
+                                        <div class="transition-label">Número más probable</div>
+                                        <div class="transition-value">{{ data.nextTransitions.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextNumber.percentage }}%</div>
+                                    </div>
+                                    <div class="transition-card">
+                                        <div class="transition-label">Decena más probable</div>
+                                        <div class="transition-value">{{ data.nextTransitions.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextDecena.percentage }}%</div>
+                                    </div>
+                                    <div class="transition-card">
+                                        <div class="transition-label">Unidad más probable</div>
+                                        <div class="transition-value">{{ data.nextTransitions.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextUnidad.percentage }}%</div>
+                                    </div>
                                 </div>
-                                <div class="transition-card">
-                                    <div class="transition-label">Decena más probable</div>
-                                    <div class="transition-value">{{ data.nextTransitions.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextDecena.percentage }}%</div>
-                                </div>
-                                <div class="transition-card">
-                                    <div class="transition-label">Unidad más probable</div>
-                                    <div class="transition-value">{{ data.nextTransitions.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.nextTransitions.mostFrequentNextUnidad.percentage }}%</div>
-                                </div>
-                            </div>
-                            <div class="top10-section">
-                                <h4>Top 10 números siguientes</h4>
-                                <div class="top10-list">
-                                    <div *ngFor="let entry of data.nextTransitions.top10Numbers; let i = index" class="top10-item">
-                                        <span class="rank">{{ i + 1 }}</span>
-                                        <span class="terminal">{{ entry.terminal | padTwoDigits }}</span>
-                                        <p-progressbar [value]="entry.percentage" [showValue]="false" styleClass="top10-progress"></p-progressbar>
-                                        <span class="count">{{ entry.count }} ({{ entry.percentage }}%)</span>
+                                <div class="top10-section">
+                                    <h4>Top 10 números siguientes</h4>
+                                    <div class="top10-list">
+                                        <div *ngFor="let entry of data.nextTransitions.top10Numbers; let i = index" class="top10-item">
+                                            <span class="rank">{{ i + 1 }}</span>
+                                            <span class="terminal">{{ entry.terminal | padTwoDigits }}</span>
+                                            <p-progressbar [value]="entry.percentage" [showValue]="false" styleClass="top10-progress"></p-progressbar>
+                                            <span class="count">{{ entry.count }} ({{ entry.percentage }}%)</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </p-tab>
-                    <p-tab header="¿Qué salió ANTES?">
-                        <div class="transition-panel">
-                            <div class="summary-cards">
-                                <div class="transition-card">
-                                    <div class="transition-label">Número más probable</div>
-                                    <div class="transition-value">{{ data.previousTransitions.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextNumber.percentage }}%</div>
+                        </p-tabpanel>
+                        <p-tabpanel value="1">
+                            <div class="transition-panel">
+                                <div class="summary-cards">
+                                    <div class="transition-card">
+                                        <div class="transition-label">Número más probable</div>
+                                        <div class="transition-value">{{ data.previousTransitions.mostFrequentNextNumber.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextNumber.percentage }}%</div>
+                                    </div>
+                                    <div class="transition-card">
+                                        <div class="transition-label">Decena más probable</div>
+                                        <div class="transition-value">{{ data.previousTransitions.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextDecena.percentage }}%</div>
+                                    </div>
+                                    <div class="transition-card">
+                                        <div class="transition-label">Unidad más probable</div>
+                                        <div class="transition-value">{{ data.previousTransitions.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
+                                        <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextUnidad.percentage }}%</div>
+                                    </div>
                                 </div>
-                                <div class="transition-card">
-                                    <div class="transition-label">Decena más probable</div>
-                                    <div class="transition-value">{{ data.previousTransitions.mostFrequentNextDecena.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextDecena.percentage }}%</div>
-                                </div>
-                                <div class="transition-card">
-                                    <div class="transition-label">Unidad más probable</div>
-                                    <div class="transition-value">{{ data.previousTransitions.mostFrequentNextUnidad.terminal | padTwoDigits }}</div>
-                                    <div class="transition-pct">{{ data.previousTransitions.mostFrequentNextUnidad.percentage }}%</div>
-                                </div>
-                            </div>
-                            <div class="top10-section">
-                                <h4>Top 10 números anteriores</h4>
-                                <div class="top10-list">
-                                    <div *ngFor="let entry of data.previousTransitions.top10Numbers; let i = index" class="top10-item">
-                                        <span class="rank">{{ i + 1 }}</span>
-                                        <span class="terminal">{{ entry.terminal | padTwoDigits }}</span>
-                                        <p-progressbar [value]="entry.percentage" [showValue]="false" styleClass="top10-progress"></p-progressbar>
-                                        <span class="count">{{ entry.count }} ({{ entry.percentage }}%)</span>
+                                <div class="top10-section">
+                                    <h4>Top 10 números anteriores</h4>
+                                    <div class="top10-list">
+                                        <div *ngFor="let entry of data.previousTransitions.top10Numbers; let i = index" class="top10-item">
+                                            <span class="rank">{{ i + 1 }}</span>
+                                            <span class="terminal">{{ entry.terminal | padTwoDigits }}</span>
+                                            <p-progressbar [value]="entry.percentage" [showValue]="false" styleClass="top10-progress"></p-progressbar>
+                                            <span class="count">{{ entry.count }} ({{ entry.percentage }}%)</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </p-tab>
-                    <p-tab header="Heatmap de Transición">
-                        <app-transition-heatmap
-                            [allCounts]="data.nextTransitions.allCounts"
-                            (cellClick)="onCellClick($event)"
-                        ></app-transition-heatmap>
-                    </p-tab>
+                        </p-tabpanel>
+                        <p-tabpanel value="2">
+                            <app-transition-heatmap
+                                [allCounts]="data.nextTransitions.allCounts"
+                                (cellClick)="onCellClick($event)"
+                            ></app-transition-heatmap>
+                        </p-tabpanel>
+                    </p-tabpanels>
                 </p-tabs>
 
                 <div class="recent-draws-section">
@@ -160,7 +167,7 @@ import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-s
                 </div>
             </ng-container>
 
-            <p-skeleton *ngIf="store.isLoading" class="explorer-skeleton"></p-skeleton>
+            <p-skeleton *ngIf="store.isLoading()" class="explorer-skeleton"></p-skeleton>
         </div>
     `,
     styles: [`

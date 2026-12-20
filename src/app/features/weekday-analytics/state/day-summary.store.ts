@@ -1,5 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Pick3AnalyticsRepository } from '../../../domain/repositories/pick3-analytics.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -9,12 +8,14 @@ export class DaySummaryStore {
   readonly day = signal<string>('lunes');
   readonly draw = signal<'all' | 'dia' | 'noche'>('all');
 
-  readonly summaryResource = rxResource({
-    request: () => ({ day: this.day(), draw: this.draw() }),
-    stream: async ({ request }: any) => this.repository.getDaySummary(request.day, request.draw as 'all' | 'dia' | 'noche')
-  } as any);
+  readonly summaryResource = resource({
+    params: () => ({ day: this.day(), draw: this.draw() }),
+    loader: ({ params }) => this.repository.getDaySummary(params.day, params.draw)
+  });
 
-  readonly data = computed(() => this.summaryResource.value() ?? null);
+  readonly data = computed(() =>
+    this.summaryResource.hasValue() ? this.summaryResource.value() : null
+  );
   readonly isLoading = this.summaryResource.isLoading;
   readonly error = this.summaryResource.error;
 

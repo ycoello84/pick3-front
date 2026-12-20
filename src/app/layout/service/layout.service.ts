@@ -77,6 +77,7 @@ export class LayoutService {
     transitionComplete = signal<boolean>(false);
 
     private initialized = false;
+    private lastDarkTheme: boolean | undefined = this._config.darkTheme;
 
     constructor() {
         effect(() => {
@@ -91,10 +92,14 @@ export class LayoutService {
 
             if (!this.initialized || !config) {
                 this.initialized = true;
+                this.lastDarkTheme = config?.darkTheme;
                 return;
             }
 
-            this.handleDarkModeTransition(config);
+            if (config.darkTheme !== this.lastDarkTheme) {
+                this.lastDarkTheme = config.darkTheme;
+                this.handleDarkModeTransition(config);
+            }
         });
     }
 
@@ -117,6 +122,9 @@ export class LayoutService {
                 this.onTransitionEnd();
             })
             .catch(() => {});
+
+        transition.finished?.catch(() => {});
+        transition.updateCallbackDone?.catch(() => {});
     }
 
     toggleDarkMode(config?: layoutConfig): void {

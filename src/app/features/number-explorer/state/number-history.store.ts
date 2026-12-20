@@ -1,5 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Pick3AnalyticsRepository } from '../../../domain/repositories/pick3-analytics.repository';
 import { ActivatedRoute } from '@angular/router';
 
@@ -10,12 +9,17 @@ export class NumberHistoryStore {
 
   readonly number = signal<string>('');
 
-  readonly historyResource = rxResource({
-    request: () => this.number(),
-    stream: async ({ request }: any) => this.repository.getNumberHistory(request)
-  } as any);
+  readonly historyResource = resource({
+    params: () => {
+      const num = this.number().trim();
+      return num ? num : undefined;
+    },
+    loader: ({ params }) => this.repository.getNumberHistory(params)
+  });
 
-  readonly data = computed(() => this.historyResource.value() ?? null);
+  readonly data = computed(() =>
+    this.historyResource.hasValue() ? this.historyResource.value() : null
+  );
   readonly isLoading = this.historyResource.isLoading;
   readonly error = this.historyResource.error;
 

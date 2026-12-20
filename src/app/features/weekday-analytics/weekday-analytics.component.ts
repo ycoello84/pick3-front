@@ -132,7 +132,7 @@ const DAYS = [
                 </div>
             </ng-container>
 
-            <p-skeleton *ngIf="store.isLoading" class="weekday-skeleton"></p-skeleton>
+            <p-skeleton *ngIf="store.isLoading()" class="weekday-skeleton"></p-skeleton>
         </div>
     `,
     styles: [`
