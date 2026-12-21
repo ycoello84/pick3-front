@@ -15,6 +15,7 @@ import { ThermalBadgeComponent } from '../../shared/ui/thermal-badge/thermal-bad
 import { LotteryBallComponent } from '../../shared/ui/lottery-ball/lottery-ball.component';
 import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-shift-badge.component';
 import { EmptyOrErrorStateComponent } from '../../shared/ui/empty-or-error-state/empty-or-error-state.component';
+import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pipes';
 import { RecentDaysSummary } from '../../domain/models/recent-behavior.model';
 import { GlobalContextStore } from '../../core/state/global-context.store';
@@ -38,6 +39,7 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
         LotteryBallComponent,
         DrawShiftBadgeComponent,
         EmptyOrErrorStateComponent,
+        LoadingSpinnerComponent,
         PadTwoDigitsPipe,
         SafeDrawDatePipe
     ],
@@ -209,6 +211,11 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
             </ng-container>
 
             <p-skeleton *ngIf="store.isLoading()" class="dashboard-skeleton"></p-skeleton>
+            <app-loading-spinner
+                *ngIf="store.isLoading()"
+                [visible]="store.isLoading()"
+                message="Cargando comportamiento reciente..."
+            ></app-loading-spinner>
         </div>
     `,
     styles: [`

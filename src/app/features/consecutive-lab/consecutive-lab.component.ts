@@ -11,6 +11,7 @@ import { ConsecutiveStore } from './state/consecutive.store';
 import { LotteryBallComponent } from '../../shared/ui/lottery-ball/lottery-ball.component';
 import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-shift-badge.component';
 import { EmptyOrErrorStateComponent } from '../../shared/ui/empty-or-error-state/empty-or-error-state.component';
+import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pipes';
 
 @Component({
@@ -28,6 +29,7 @@ import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pi
         LotteryBallComponent,
         DrawShiftBadgeComponent,
         EmptyOrErrorStateComponent,
+        LoadingSpinnerComponent,
         PadTwoDigitsPipe,
         SafeDrawDatePipe
     ],
@@ -156,6 +158,11 @@ import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pi
             </ng-container>
 
             <p-skeleton *ngIf="store.isLoading()" class="consecutive-skeleton"></p-skeleton>
+            <app-loading-spinner
+                *ngIf="store.isLoading()"
+                [visible]="store.isLoading()"
+                message="Analizando secuencia de consecutivos..."
+            ></app-loading-spinner>
         </div>
     `,
     styles: [`

@@ -9,6 +9,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { NumberHistoryStore } from './state/number-history.store';
 import { LotteryBallComponent } from '../../shared/ui/lottery-ball/lottery-ball.component';
 import { EmptyOrErrorStateComponent } from '../../shared/ui/empty-or-error-state/empty-or-error-state.component';
+import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 import { TransitionHeatmapComponent } from '../../shared/ui/transition-heatmap/transition-heatmap.component';
 import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pipes';
 import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-shift-badge.component';
@@ -26,6 +27,7 @@ import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-s
         SkeletonModule,
         LotteryBallComponent,
         EmptyOrErrorStateComponent,
+        LoadingSpinnerComponent,
         TransitionHeatmapComponent,
         PadTwoDigitsPipe,
         SafeDrawDatePipe,
@@ -168,6 +170,11 @@ import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-s
             </ng-container>
 
             <p-skeleton *ngIf="store.isLoading()" class="explorer-skeleton"></p-skeleton>
+            <app-loading-spinner
+                *ngIf="store.isLoading()"
+                [visible]="store.isLoading()"
+                message="Cargando perfil del número..."
+            ></app-loading-spinner>
         </div>
     `,
     styles: [`

@@ -27,10 +27,28 @@ export class NumberHistoryStore {
     this.number.set(number);
   }
 
+  async loadLastNumberByDate(): Promise<void> {
+    try {
+      const summary = await this.repository.getRecentDaysSummary(1, 'all');
+      const lastEntry = summary.dailyBreakdown?.[summary.dailyBreakdown.length - 1];
+      const lastDraw = lastEntry?.noche ?? lastEntry?.dia;
+      if (lastDraw?.number) {
+        const terminal = String(lastDraw.number).slice(-2).padStart(2, '0');
+        this.setNumber(terminal);
+      }
+    } catch {
+      // If we can't fetch last draw, stay empty and let user pick
+    }
+  }
+
   constructor() {
     this.route.params.subscribe((params) => {
       const num = params['number'] || '';
-      this.setNumber(num);
+      if (num) {
+        this.setNumber(num);
+      } else {
+        void this.loadLastNumberByDate();
+      }
     });
   }
 }

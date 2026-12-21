@@ -12,6 +12,7 @@ import { DateSummaryStore } from './state/date-summary.store';
 import { LotteryBallComponent } from '../../shared/ui/lottery-ball/lottery-ball.component';
 import { DrawShiftBadgeComponent } from '../../shared/ui/draw-shift-badge/draw-shift-badge.component';
 import { EmptyOrErrorStateComponent } from '../../shared/ui/empty-or-error-state/empty-or-error-state.component';
+import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 import { PadTwoDigitsPipe, SafeDrawDatePipe } from '../../shared/pipes/format.pipes';
 
 const QUERY_TYPES = [
@@ -38,6 +39,7 @@ type QueryType = 'MONTH_AND_DAY' | 'MONTH_ONLY' | 'DAY_ONLY';
         LotteryBallComponent,
         DrawShiftBadgeComponent,
         EmptyOrErrorStateComponent,
+        LoadingSpinnerComponent,
         PadTwoDigitsPipe,
         SafeDrawDatePipe
     ],
@@ -140,6 +142,11 @@ type QueryType = 'MONTH_AND_DAY' | 'MONTH_ONLY' | 'DAY_ONLY';
             </ng-container>
 
             <p-skeleton *ngIf="store.isLoading()" class="calendar-skeleton"></p-skeleton>
+            <app-loading-spinner
+                *ngIf="store.isLoading()"
+                [visible]="store.isLoading()"
+                message="Cargando efemérides..."
+            ></app-loading-spinner>
         </div>
     `,
     styles: [`

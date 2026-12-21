@@ -15,6 +15,7 @@ import { ConfirmationService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { DrawsOperationsStore } from './state/draws-operations.store';
 import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
+import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 
 @Component({
     selector: 'app-draws-operations',
@@ -32,6 +33,7 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
         ToastModule,
         ConfirmDialogModule,
         SkeletonModule,
+        LoadingSpinnerComponent,
         PadTwoDigitsPipe
     ],
     providers: [MessageService, ConfirmationService],
@@ -131,6 +133,12 @@ import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
                     <div class="sync-message" *ngIf="store.syncMessage()">
                         {{ store.syncMessage() }}
                     </div>
+                    <app-loading-spinner
+                        *ngIf="store.syncing()"
+                        [visible]="store.syncing()"
+                        [inline]="true"
+                        message="Enviando solicitud de sincronización..."
+                    ></app-loading-spinner>
                     <p class="sync-hint">
                         El proceso se ejecuta de forma asíncrona en segundo plano.
                         Puede tardar varios minutos dependiendo del volumen de datos.
