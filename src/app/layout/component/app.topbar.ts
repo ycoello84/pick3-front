@@ -1,4 +1,4 @@
-import { Component, inject, effect } from '@angular/core';
+import { Component, inject, effect, computed, signal, OnDestroy } from '@angular/core';
 import { MenuItem } from 'primeng/api';
 import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -7,9 +7,12 @@ import { StyleClassModule } from 'primeng/styleclass';
 import { InputTextModule } from 'primeng/inputtext';
 import { IconFieldModule } from 'primeng/iconfield';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { ButtonModule } from 'primeng/button';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { AppConfigurator } from './app.configurator';
 import { LayoutService } from '../service/layout.service';
 import { GlobalContextStore } from '../../core/state/global-context.store';
+import { SyncStore, syncClockTick } from '../../core/state/sync.store';
 
 @Component({
     selector: 'app-topbar',
@@ -22,6 +25,8 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
         InputTextModule,
         IconFieldModule,
         SelectButtonModule,
+        ButtonModule,
+        ProgressBarModule,
         AppConfigurator
     ],
     template: ` <div class="layout-topbar">
@@ -63,6 +68,21 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
         </div>
 
         <div class="layout-topbar-actions">
+            <p-button
+                [label]="sync.isBusy() ? 'Actualizando… ' + elapsed() : 'Actualizar'"
+                icon="pi pi-refresh"
+                [class.pi-spin]="sync.isBusy()"
+                [disabled]="sync.isBusy()"
+                [rounded]="true"
+                size="small"
+                ariaLabel="Actualizar tiradas"
+                styleClass="topbar-sync"
+                (onClick)="sync.start()"
+            ></p-button>
+            @if (sync.isBusy()) {
+                <p-progressbar mode="indeterminate" class="topbar-sync-progress" />
+            }
+            <span class="sr-only" aria-live="polite">{{ syncAnnouncement() }}</span>
             <div class="layout-config-menu">
                 <button type="button" class="layout-topbar-action" (click)="toggleDarkMode()">
                     <i [ngClass]="{ 'pi': true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
@@ -106,15 +126,46 @@ import { GlobalContextStore } from '../../core/state/global-context.store';
         </div>
     </div>`
 })
-export class AppTopbar {
+export class AppTopbar implements OnDestroy {
     items!: MenuItem[];
 
     readonly layoutService = inject(LayoutService);
     readonly router = inject(Router);
     readonly globalContext = inject(GlobalContextStore);
+    readonly sync = inject(SyncStore);
 
     searchQuery = '';
     turnFilter: 'all' | 'dia' | 'noche' = 'all';
+
+    private readonly tick = signal(0);
+    private timer: ReturnType<typeof setInterval> | null = null;
+
+    readonly elapsed = computed(() => {
+        this.tick(); // reacciona al avance del contador
+        const startedAt = this.sync.startedAt();
+        if (!startedAt) return '0:00';
+        const total = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        const m = Math.floor(total / 60);
+        const s = String(total % 60).padStart(2, '0');
+        return `${m}:${s}`;
+    });
+
+    readonly syncAnnouncement = computed(() => {
+        switch (this.sync.status()) {
+            case 'starting':
+                return 'Actualización iniciada. Puedes seguir usando la aplicación.';
+            case 'running':
+                return 'Actualizando tiradas. Puedes seguir usando la aplicación.';
+            case 'success':
+                return `Actualización completada: ${this.sync.newDraws()} tiradas nuevas.`;
+            case 'no-changes':
+                return 'No se detectaron tiradas nuevas.';
+            case 'error':
+                return this.sync.errorMessage() ?? 'No se pudo actualizar.';
+            default:
+                return '';
+        }
+    });
 
     readonly turnOptions = [
         { label: 'Todos', value: 'all' },
@@ -126,6 +177,34 @@ export class AppTopbar {
         effect(() => {
             this.turnFilter = this.globalContext.drawFilter();
         });
+        // Contador de tiempo transcurrido mientras la sincronización está activa.
+        // Mantiene vivo también el contador compartido (SyncStore.elapsed) para /operations.
+        effect(() => {
+            if (this.sync.isBusy()) {
+                this.startTimer();
+            } else {
+                this.stopTimer();
+            }
+        });
+    }
+
+    private startTimer(): void {
+        if (this.timer) return;
+        this.timer = setInterval(() => {
+            this.tick.update((v) => v + 1);
+            syncClockTick.update((v) => v + 1);
+        }, 1000);
+    }
+
+    private stopTimer(): void {
+        if (this.timer) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
+    }
+
+    ngOnDestroy(): void {
+        this.stopTimer();
     }
 
     toggleDarkMode() {

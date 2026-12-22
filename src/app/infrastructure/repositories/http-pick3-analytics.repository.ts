@@ -10,7 +10,8 @@ import { DateSummary } from '../../domain/models/temporal-summary.model';
 import { Draw, CreateDrawRequest } from '../../domain/models/draw.model';
 import { API_ENDPOINTS } from '../../core/config/api-endpoints.const';
 import { Pick3AnalyticsMapper } from '../mappers/pick3-analytics.mapper';
-import { RecentDaysResponseDto, NumberHistoryResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawRequestDto, CreateDrawResponseDto } from '../dto/recent-days-response.dto';
+import { RecentDaysResponseDto, NumberHistoryResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawRequestDto, CreateDrawResponseDto, DrawsSnapshotResponseDto } from '../dto/recent-days-response.dto';
+import { DrawsSnapshot } from '../../domain/models/latest-draws.model';
 import { invalidateCache } from '../../core/http/get-cache.interceptor';
 
 @Injectable({ providedIn: 'root' })
@@ -74,6 +75,21 @@ export class HttpPick3AnalyticsRepository implements Pick3AnalyticsRepository {
   }
 
   async syncFromApi(): Promise<string> {
-    return firstValueFrom(this.http.get(API_ENDPOINTS.SYNC_FROM_API, { responseType: 'text' }));
+    const text = await firstValueFrom(this.http.get(API_ENDPOINTS.SYNC_FROM_API, { responseType: 'text' }));
+    // En produccion vercel.json reescribe todas las rutas a index.html:
+    // si la respuesta no empieza por OK, probablemente es HTML, no el backend.
+    if (!text || !text.trimStart().toUpperCase().startsWith('OK')) {
+      throw new Error('Respuesta inesperada del servidor de sincronización');
+    }
+    return text;
+  }
+
+  async getDrawsSnapshot(days = 60): Promise<DrawsSnapshot> {
+    const dto = await firstValueFrom(
+      this.http.get<DrawsSnapshotResponseDto>(API_ENDPOINTS.RECENT_DAYS_SUMMARY, {
+        params: { days: String(days), draw: 'all' }
+      })
+    );
+    return Pick3AnalyticsMapper.toDrawsSnapshot(dto);
   }
 }

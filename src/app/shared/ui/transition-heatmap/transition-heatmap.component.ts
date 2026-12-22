@@ -29,6 +29,7 @@ import { DigitDetail } from '../../../domain/models/recent-behavior.model';
     styles: [`
         .transition-heatmap { display: flex; flex-direction: column; gap: 0.5rem; }
         .heatmap-grid { display: grid; grid-template-columns: 32px repeat(10, 32px); gap: 2px; }
+        .heatmap-row { display: contents; }
         .heatmap-cell {
             width: 32px;
             height: 32px;
@@ -63,11 +64,20 @@ export class TransitionHeatmapComponent {
     intensity(row: number, col: number): number {
         const count = this.allCounts[`${row}${col}`] || 0;
         if (count === 0) return 0;
-        if (count < 5) return 1;
-        if (count < 15) return 2;
-        if (count < 30) return 3;
-        if (count < 50) return 4;
+        const max = this.maxCount;
+        if (max <= 0) return 1;
+        // Intensidad relativa al máximo real del número (los umbrales fijos
+        // 5/15/30/50 no correspondían a conteos reales, p. ej. máximo 5).
+        const ratio = count / max;
+        if (ratio < 0.2) return 1;
+        if (ratio < 0.4) return 2;
+        if (ratio < 0.6) return 3;
+        if (ratio < 0.8) return 4;
         return 5;
+    }
+
+    get maxCount(): number {
+        return Object.values(this.allCounts ?? {}).reduce((acc, c) => Math.max(acc, c), 0);
     }
 
     counts(row: number, col: number): number | undefined {

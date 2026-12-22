@@ -84,6 +84,36 @@
         margin-left: auto;
         display: flex;
         gap: 1rem;
+        align-items: center;
+    }
+
+    .topbar-sync {
+        flex-shrink: 0;
+    }
+
+    .topbar-sync-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+
+        .p-progressbar {
+            height: 3px;
+            border-radius: 0;
+        }
+    }
+
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
 
     .layout-topbar-menu-content {
@@ -100,6 +130,10 @@
 @media (max-width: 991px) {
     .layout-topbar {
         padding: 0 2rem;
+
+        .topbar-sync .p-button-label {
+            display: none;
+        }
 
         .layout-topbar-logo-container {
             width: auto;

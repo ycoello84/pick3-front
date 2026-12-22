@@ -1,16 +1,19 @@
-import { Component, Renderer2, ViewChild } from '@angular/core';
+import { Component, Renderer2, ViewChild, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
+import { ToastModule } from 'primeng/toast';
+import { MessageService } from 'primeng/api';
 import { AppTopbar } from './app.topbar';
 import { AppSidebar } from './app.sidebar';
 import { AppFooter } from './app.footer';
 import { LayoutService } from '../service/layout.service';
+import { SyncStore } from '../../core/state/sync.store';
 
 @Component({
     selector: 'app-layout',
     standalone: true,
-    imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter],
+    imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, ToastModule],
     template: `<div class="layout-wrapper" [ngClass]="containerClass">
         <app-topbar></app-topbar>
         <app-sidebar></app-sidebar>
@@ -21,6 +24,7 @@ import { LayoutService } from '../service/layout.service';
             <app-footer></app-footer>
         </div>
         <div class="layout-mask animate-fadein"></div>
+        <p-toast key="global" position="top-right" [breakpoints]="{ '991px': { width: '90vw' } }"></p-toast>
     </div> `
 })
 export class AppLayout {
@@ -37,6 +41,60 @@ export class AppLayout {
         public renderer: Renderer2,
         public router: Router
     ) {
+        const messageService = inject(MessageService);
+        const sync = inject(SyncStore);
+
+        // Avisos globales de sincronización: llegan en cualquier pantalla.
+        effect(() => {
+            switch (sync.status()) {
+                case 'starting':
+                case 'running':
+                    messageService.add({
+                        key: 'global-sync',
+                        severity: 'info',
+                        summary: 'Actualizando',
+                        detail: 'Puedes seguir usando la aplicación.',
+                        life: 3000
+                    });
+                    break;
+                case 'success': {
+                    const latest = sync.latest();
+                    const parts: string[] = [`${sync.newDraws()} tiradas nuevas`];
+                    if (latest) {
+                        const shift = latest.shift === 'NOCHE' ? 'Noche' : 'Día';
+                        const date = latest.date ? ` (${shift}, ${latest.date})` : ` (${shift})`;
+                        parts.push(`Última: ${latest.number}${date}`);
+                    }
+                    messageService.add({
+                        key: 'global-sync',
+                        severity: 'success',
+                        summary: 'Actualización completada',
+                        detail: parts.join('. '),
+                        life: 6000
+                    });
+                    break;
+                }
+                case 'no-changes':
+                    messageService.add({
+                        key: 'global-sync',
+                        severity: 'info',
+                        summary: 'Actualización',
+                        detail: 'No se detectaron tiradas nuevas',
+                        life: 5000
+                    });
+                    break;
+                case 'error':
+                    messageService.add({
+                        key: 'global-sync',
+                        severity: 'error',
+                        summary: 'No se pudo actualizar',
+                        detail: sync.errorMessage() ?? '',
+                        life: 8000
+                    });
+                    break;
+            }
+        });
+
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
                 this.menuOutsideClickListener = this.renderer.listen('document', 'click', (event) => {

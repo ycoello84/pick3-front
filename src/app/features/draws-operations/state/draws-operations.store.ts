@@ -7,8 +7,6 @@ export class DrawsOperationsStore {
   private readonly repository = inject(Pick3AnalyticsRepository);
 
   readonly recording = signal<boolean>(false);
-  readonly syncing = signal<boolean>(false);
-  readonly syncMessage = signal<string>('');
   readonly lastDraw = signal<Draw | null>(null);
   readonly error = signal<string | null>(null);
 
@@ -24,21 +22,6 @@ export class DrawsOperationsStore {
       return null;
     } finally {
       this.recording.set(false);
-    }
-  }
-
-  async syncFromApi(): Promise<string | null> {
-    this.syncing.set(true);
-    this.error.set(null);
-    try {
-      const message = await this.repository.syncFromApi();
-      this.syncMessage.set(message);
-      return message;
-    } catch (err: any) {
-      this.error.set(err?.error?.message || err?.message || 'Error al sincronizar');
-      return null;
-    } finally {
-      this.syncing.set(false);
     }
   }
 

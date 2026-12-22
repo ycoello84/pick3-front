@@ -53,33 +53,55 @@ export interface NumberHistoryResponseDto {
   lastDate: string | null;
   lastNumber: number | null;
   beforeNumber: number | null;
-  nextSummary: {
-    totalTransitions: number;
-    mostFrequentNextNumber: { terminal: string; count: number; percentage: number };
-    mostFrequentNextDecena: { terminal: string; count: number; percentage: number };
-    mostFrequentNextUnidad: { terminal: string; count: number; percentage: number };
-    top10Numbers: { terminal: string; count: number; percentage: number }[];
-    allCounts: Record<string, number>;
-  };
-  beforeSummary: {
-    totalTransitions: number;
-    mostFrequentNextNumber: { terminal: string; count: number; percentage: number };
-    mostFrequentNextDecena: { terminal: string; count: number; percentage: number };
-    mostFrequentNextUnidad: { terminal: string; count: number; percentage: number };
-    top10Numbers: { terminal: string; count: number; percentage: number }[];
-    allCounts: Record<string, number>;
-  };
-  recentDraws: Array<{
+  nextSummary: TransitionSummaryDto;
+  beforeSummary: TransitionSummaryDto;
+  recentDraws: NumberHistoryDrawDto[];
+}
+
+export interface TransitionSummaryDto {
+  totalTransitions: number;
+  mostFrequentNumber: TransitionEntryDto | null;
+  mostFrequentDecena: TransitionEntryDto | null;
+  mostFrequentUnidad: TransitionEntryDto | null;
+  topNumbers: TransitionEntryDto[];
+  topDecenas: TransitionEntryDto[];
+  topUnidades: TransitionEntryDto[];
+  allCounts: Record<string, number>;
+}
+
+export interface TransitionEntryDto {
+  value: string;
+  count: number;
+  percentage: number;
+}
+
+export interface NumberHistoryDrawDto {
+  id: number;
+  fecha: string;
+  dia?: string;
+  draw: string;
+  fijo: string;
+  centena?: number;
+  decena?: number;
+  unidad?: number;
+  corrido?: string;
+}
+
+export interface DrawsSnapshotDrawDto {
     id: number;
-    drawDate: string;
-    drawType: string;
-    number: string;
-    centena: number;
-    decena: number;
-    unidad: number;
-    fireball?: number;
-    createdAt: string;
-  }>;
+    draw: string;
+    fijo: string;
+    number2Digits?: string;
+    fecha?: string;
+}
+
+/** DTO minimo del resumen de dias recientes: solo lo que usa getDrawsSnapshot. */
+export interface DrawsSnapshotResponseDto {
+    dailyBreakdown: Array<{
+        date: string;
+        draws: DrawsSnapshotDrawDto[];
+    }>;
+    recentDraws?: DrawsSnapshotDrawDto[];
 }
 
 export interface ConsecutiveResponseDto {

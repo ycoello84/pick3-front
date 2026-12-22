@@ -13,7 +13,12 @@ export class SafeDrawDatePipe implements PipeTransform {
     transform(value: string | null | undefined, format: 'short' | 'long' = 'short'): string {
         if (!value) return '';
         try {
-            const d = new Date(value);
+            // 'YYYY-MM-DD' sin hora es medianoche UTC: se construye la fecha local para
+            // no mostrar el dia anterior en zonas UTC-negativas.
+            const plain = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            const d = plain
+                ? new Date(Number(plain[1]), Number(plain[2]) - 1, Number(plain[3]))
+                : new Date(value);
             if (isNaN(d.getTime())) return String(value);
             if (format === 'long') {
                 return d.toLocaleDateString('es-ES', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });

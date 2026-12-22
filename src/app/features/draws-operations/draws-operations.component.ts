@@ -7,6 +7,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputOtpModule } from 'primeng/inputotp';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { DatePickerModule } from 'primeng/datepicker';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -14,8 +15,8 @@ import { MessageService } from 'primeng/api';
 import { ConfirmationService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { DrawsOperationsStore } from './state/draws-operations.store';
+import { SyncStore } from '../../core/state/sync.store';
 import { PadTwoDigitsPipe } from '../../shared/pipes/format.pipes';
-import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading-spinner.component';
 
 @Component({
     selector: 'app-draws-operations',
@@ -31,14 +32,14 @@ import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading
         DatePickerModule,
         ButtonModule,
         ToastModule,
+        ProgressBarModule,
         ConfirmDialogModule,
         SkeletonModule,
-        LoadingSpinnerComponent,
         PadTwoDigitsPipe
     ],
-    providers: [MessageService, ConfirmationService],
+    providers: [ConfirmationService],
     template: `
-        <p-toast></p-toast>
+        <p-toast key="local"></p-toast>
         <p-confirmDialog></p-confirmDialog>
 
         <div class="operations-page">
@@ -125,20 +126,15 @@ import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading
                 <div class="sync-panel">
                     <button
                         class="btn-sync"
-                        [disabled]="store.syncing()"
+                        [disabled]="sync.isBusy()"
                         (click)="onSync()"
                     >
-                        {{ store.syncing() ? 'Sincronizando...' : 'Sincronizar desde API Externa' }}
+                        {{ sync.isBusy() ? 'Actualizando… ' + sync.elapsed() : 'Sincronizar desde API Externa' }}
                     </button>
-                    <div class="sync-message" *ngIf="store.syncMessage()">
-                        {{ store.syncMessage() }}
+                    <div class="sync-message" *ngIf="sync.status() === 'error'">
+                        {{ sync.errorMessage() }}
                     </div>
-                    <app-loading-spinner
-                        *ngIf="store.syncing()"
-                        [visible]="store.syncing()"
-                        [inline]="true"
-                        message="Enviando solicitud de sincronización..."
-                    ></app-loading-spinner>
+                    <p-progressbar *ngIf="sync.isBusy()" mode="indeterminate" styleClass="sync-progress"></p-progressbar>
                     <p class="sync-hint">
                         El proceso se ejecuta de forma asíncrona en segundo plano.
                         Puede tardar varios minutos dependiendo del volumen de datos.
@@ -173,11 +169,11 @@ import { LoadingSpinnerComponent } from '../../shared/ui/loading-spinner/loading
 })
 export class DrawsOperationsComponent {
     readonly store = inject(DrawsOperationsStore);
+    readonly sync = inject(SyncStore);
     readonly messageService = inject(MessageService);
     readonly confirmationService = inject(ConfirmationService);
 
     readonly recording = computed(() => this.store.recording());
-    readonly syncing = computed(() => this.store.syncing());
 
     drawDate = new Date().toISOString().slice(0, 10);
     drawType = 'MIDDAY' as const;
@@ -193,6 +189,7 @@ export class DrawsOperationsComponent {
         effect(() => {
             if (this.store.lastDraw()) {
                 this.messageService.add({
+                    key: 'local',
                     severity: 'success',
                     summary: 'Sorteo registrado',
                     detail: `Número ${this.store.lastDraw()!.number} registrado correctamente`
@@ -203,7 +200,7 @@ export class DrawsOperationsComponent {
 
     async onSubmit(): Promise<void> {
         if (!this.drawNumber || this.drawNumber.length !== 3) {
-            this.messageService.add({ severity: 'warn', summary: 'Validación', detail: 'El número debe tener 3 dígitos' });
+            this.messageService.add({ key: 'local', severity: 'warn', summary: 'Validación', detail: 'El número debe tener 3 dígitos' });
             return;
         }
 
@@ -221,20 +218,11 @@ export class DrawsOperationsComponent {
         }
     }
 
-    async onSync(): Promise<void> {
+    onSync(): void {
         this.confirmationService.confirm({
             header: 'Confirmar sincronización',
-            message: 'La sincronización se ejecuta de forma asíncrona en segundo plano. ¿Desea continuar?',
-            accept: async () => {
-                const result = await this.store.syncFromApi();
-                if (result) {
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Sincronización iniciada',
-                        detail: result
-                    });
-                }
-            }
+            message: 'La sincronización se ejecuta en segundo plano y puede tardar hasta un par de minutos. ¿Desea continuar?',
+            accept: () => void this.sync.start()
         });
     }
 }

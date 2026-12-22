@@ -1,12 +1,24 @@
-import { Draw } from './draw.model';
 import { TransitionEntry } from './transition-entry.model';
+
+export interface HistoryDraw {
+  id: number;
+  date: string;
+  shift: 'DIA' | 'NOCHE';
+  number: string;
+  centena: number;
+  decena: number;
+  unidad: number;
+  corrido: string;
+}
 
 export interface TransitionSummary {
   totalTransitions: number;
-  mostFrequentNextNumber: TransitionEntry;
-  mostFrequentNextDecena: TransitionEntry;
-  mostFrequentNextUnidad: TransitionEntry;
-  top10Numbers: TransitionEntry[];
+  mostFrequentNumber: TransitionEntry | null;
+  mostFrequentDecena: TransitionEntry | null;
+  mostFrequentUnidad: TransitionEntry | null;
+  topNumbers: TransitionEntry[];
+  topDecenas: TransitionEntry[];
+  topUnidades: TransitionEntry[];
   allCounts: Record<string, number>;
 }
 
@@ -21,5 +33,5 @@ export interface NumberHistoryProfile {
   lastPrecedingTerminal: string | null;
   nextTransitions: TransitionSummary;
   previousTransitions: TransitionSummary;
-  recentDraws: Draw[];
+  recentDraws: HistoryDraw[];
 }

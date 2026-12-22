@@ -3,6 +3,7 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withVi
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { providePrimeNG } from 'primeng/config';
+import { MessageService } from 'primeng/api';
 import Aura from '@primeuix/themes/aura';
 
 import { appRoutes } from './app.routes';
@@ -38,6 +39,7 @@ export const appConfig: ApplicationConfig = {
         }
       }
     }),
-    { provide: Pick3AnalyticsRepository, useClass: HttpPick3AnalyticsRepository }
+    { provide: Pick3AnalyticsRepository, useClass: HttpPick3AnalyticsRepository },
+    MessageService
   ]
 };

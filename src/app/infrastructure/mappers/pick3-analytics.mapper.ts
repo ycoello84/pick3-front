@@ -1,5 +1,7 @@
-import { NumberHistoryResponseDto, RecentDaysResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawResponseDto } from '../dto/recent-days-response.dto';
-import { NumberHistoryProfile } from '../../domain/models/number-history.model';
+import { NumberHistoryResponseDto, NumberHistoryDrawDto, TransitionSummaryDto, TransitionEntryDto, RecentDaysResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawResponseDto, DrawsSnapshotResponseDto, DrawsSnapshotDrawDto } from '../dto/recent-days-response.dto';
+import { NumberHistoryProfile, TransitionSummary, HistoryDraw } from '../../domain/models/number-history.model';
+import { TransitionEntry } from '../../domain/models/transition-entry.model';
+import { LatestDraw, DrawsSnapshot } from '../../domain/models/latest-draws.model';
 import { RecentDaysSummary } from '../../domain/models/recent-behavior.model';
 import { ConsecutiveAnalysis } from '../../domain/models/consecutive-analysis.model';
 import { DaySummary } from '../../domain/models/temporal-summary.model';
@@ -16,17 +18,73 @@ export class Pick3AnalyticsMapper {
   static toNumberHistoryDomain(dto: NumberHistoryResponseDto): NumberHistoryProfile {
     return {
       queriedInput: dto.queriedInput,
-      terminal: String(dto.number).padStart(2, '0'),
+      terminal: this.normalizeTerminalNumber(dto.number !== undefined && dto.number !== null ? Number(dto.number) : null) ?? dto.number,
       decena: dto.decena,
       unidad: dto.unidad,
       totalOccurrences: dto.totalOccurrences,
-      lastSeenIsoDate: dto.lastDate,
+      lastSeenIsoDate: this.toIsoDate(dto.recentDraws[0]?.fecha) ?? this.toIsoDate(dto.lastDate),
       lastFollowingTerminal: this.normalizeTerminalNumber(dto.lastNumber),
       lastPrecedingTerminal: this.normalizeTerminalNumber(dto.beforeNumber),
       nextTransitions: this.toTransitionSummary(dto.nextSummary),
       previousTransitions: this.toTransitionSummary(dto.beforeSummary),
-      recentDraws: dto.recentDraws.map(this.toDraw)
+      recentDraws: (dto.recentDraws ?? []).map((d) => this.toHistoryDraw(d))
     };
+  }
+
+  /** Convierte una fecha ("YYYY-MM-DD", ISO completo o Date serializado) a "YYYY-MM-DD" local. */
+  static toIsoDate(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const direct = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (direct) return direct[0];
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return null;
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+
+  /** Normaliza el turno del backend ("Dia", "Dia", "Noche", ...) a 'DIA' | 'NOCHE'. */
+  static toShift(draw: string | null | undefined): 'DIA' | 'NOCHE' {
+    const norm = (draw ?? '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return norm.startsWith('noche') ? 'NOCHE' : 'DIA';
+  }
+
+  static toDrawsSnapshot(dto: DrawsSnapshotResponseDto): DrawsSnapshot {
+    const ids: number[] = [];
+    const days = [...(dto.dailyBreakdown ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+    for (const day of days) {
+      for (const draw of day.draws ?? []) {
+        ids.push(draw.id);
+      }
+    }
+    // recentDraws puede traer ids que no están en el breakdown del rango.
+    for (const draw of dto.recentDraws ?? []) {
+      if (!ids.includes(draw.id)) ids.push(draw.id);
+    }
+    const latest = this.toLatestDraw(dto.recentDraws?.[0] ?? days[0]?.draws?.[0], days[0]?.date);
+    return { ids, latest };
+  }
+
+  private static toLatestDraw(draw: DrawsSnapshotDrawDto | undefined, fallbackDate?: string): LatestDraw | null {
+    if (!draw) return null;
+    const terminal = 'number2Digits' in draw ? draw.number2Digits ?? this.terminalOf(draw.fijo) : this.terminalOf(draw.fijo);
+    const date = 'fecha' in draw ? this.toIsoDate(draw.fecha) ?? fallbackDate ?? '' : fallbackDate ?? '';
+    return {
+      id: draw.id,
+      date,
+      shift: this.toShift(draw.draw),
+      number: String(draw.fijo ?? '').padStart(3, '0'),
+      terminal: terminal.padStart(2, '0')
+    };
+  }
+
+  private static terminalOf(fijo: string | null | undefined): string {
+    const clean = (fijo ?? '').trim();
+    return clean.length >= 2 ? clean.slice(-2) : clean.padStart(2, '0');
   }
 
   static toRecentDaysSummary(dto: RecentDaysResponseDto): RecentDaysSummary {
@@ -127,14 +185,42 @@ export class Pick3AnalyticsMapper {
     };
   }
 
-  private static toTransitionSummary(summary: any) {
+  private static toTransitionSummary(summary: TransitionSummaryDto | undefined): TransitionSummary {
     return {
-      totalTransitions: summary.totalTransitions,
-      mostFrequentNextNumber: summary.mostFrequentNextNumber,
-      mostFrequentNextDecena: summary.mostFrequentNextDecena,
-      mostFrequentNextUnidad: summary.mostFrequentNextUnidad,
-      top10Numbers: summary.top10Numbers,
-      allCounts: summary.allCounts
+      totalTransitions: summary?.totalTransitions ?? 0,
+      mostFrequentNumber: this.toTransitionEntry(summary?.mostFrequentNumber),
+      mostFrequentDecena: this.toTransitionEntry(summary?.mostFrequentDecena),
+      mostFrequentUnidad: this.toTransitionEntry(summary?.mostFrequentUnidad),
+      topNumbers: (summary?.topNumbers ?? []).map((e) => this.toTransitionEntry(e)!),
+      topDecenas: (summary?.topDecenas ?? []).map((e) => this.toTransitionEntry(e)!),
+      topUnidades: (summary?.topUnidades ?? []).map((e) => this.toTransitionEntry(e)!),
+      allCounts: summary?.allCounts ?? {}
+    };
+  }
+
+  private static toTransitionEntry(entry: TransitionEntryDto | null | undefined): TransitionEntry | null {
+    if (!entry) return null;
+    return {
+      terminal: entry.value,
+      count: entry.count,
+      percentage: entry.percentage
+    };
+  }
+
+  private static toHistoryDraw(d: NumberHistoryDrawDto): HistoryDraw {
+    const number = String(d.fijo ?? '').padStart(3, '0');
+    const centena = d.centena ?? Number(number.charAt(0));
+    const decena = d.decena ?? Number(number.charAt(1));
+    const unidad = d.unidad ?? Number(number.charAt(2));
+    return {
+      id: d.id,
+      date: this.toIsoDate(d.fecha) ?? '',
+      shift: this.toShift(d.draw),
+      number,
+      centena,
+      decena,
+      unidad,
+      corrido: d.corrido ?? ''
     };
   }
 
