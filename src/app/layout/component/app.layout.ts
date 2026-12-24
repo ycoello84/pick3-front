@@ -46,9 +46,20 @@ export class AppLayout {
 
         // Avisos globales de sincronización: llegan en cualquier pantalla.
         effect(() => {
-            switch (sync.status()) {
+            const status = sync.status();
+            // Algún lote de la fuente externa falló: no se debe presentar como un éxito limpio.
+            if ((status === 'success' || status === 'no-changes') && sync.isPartial()) {
+                messageService.add({
+                    key: 'global-sync',
+                    severity: 'warn',
+                    summary: 'Actualización parcial',
+                    detail: `${sync.newDraws()} tiradas nuevas, pero algunos lotes fallaron: los datos pueden estar incompletos. Vuelve a actualizar.`,
+                    life: 9000
+                });
+                return;
+            }
+            switch (status) {
                 case 'starting':
-                case 'running':
                     messageService.add({
                         key: 'global-sync',
                         severity: 'info',

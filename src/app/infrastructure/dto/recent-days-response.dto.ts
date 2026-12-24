@@ -104,51 +104,6 @@ export interface DrawsSnapshotResponseDto {
     recentDraws?: DrawsSnapshotDrawDto[];
 }
 
-export interface ConsecutiveResponseDto {
-  numberSummary: {
-    sequence: string;
-    totalOccurrences: number;
-    totalWithNextDraw: number;
-    mostFrequentNextNumber: { terminal: string; count: number; percentage: number };
-    mostFrequentNextDecena: { terminal: string; count: number; percentage: number };
-    mostFrequentNextUnidad: { terminal: string; count: number; percentage: number };
-    occurrences: Array<{
-      draw1: any;
-      draw2: any;
-      draw3?: any;
-      status: string;
-    }>;
-  };
-  decenaSummary: {
-    sequence: string;
-    totalOccurrences: number;
-    totalWithNextDraw: number;
-    mostFrequentNextNumber: { terminal: string; count: number; percentage: number };
-    mostFrequentNextDecena: { terminal: string; count: number; percentage: number };
-    mostFrequentNextUnidad: { terminal: string; count: number; percentage: number };
-    occurrences: Array<{
-      draw1: any;
-      draw2: any;
-      draw3?: any;
-      status: string;
-    }>;
-  };
-  unidadSummary: {
-    sequence: string;
-    totalOccurrences: number;
-    totalWithNextDraw: number;
-    mostFrequentNextNumber: { terminal: string; count: number; percentage: number };
-    mostFrequentNextDecena: { terminal: string; count: number; percentage: number };
-    mostFrequentNextUnidad: { terminal: string; count: number; percentage: number };
-    occurrences: Array<{
-      draw1: any;
-      draw2: any;
-      draw3?: any;
-      status: string;
-    }>;
-  };
-}
-
 export interface DaySummaryResponseDto {
   day: string;
   totalDraws: number;
@@ -210,4 +165,147 @@ export interface CreateDrawResponseDto {
   unidad: number;
   fireball?: number;
   createdAt: string;
+}
+
+/* ---------- GET /pick3/consecutive/:first/:second ---------- */
+
+export interface RankingItemDto {
+  value: string;
+  count: number;
+  percentage: number;
+}
+
+/** Sorteo tal como lo serializa el backend dentro de una ocurrencia consecutiva. */
+export interface ConsecutiveDrawDto {
+  id: number;
+  /** 'YYYY-MM-DD' (columna date) o ISO completo, según el driver. */
+  fecha: string;
+  dia: string;
+  /** 'Dia' | 'Noche' (puede llegar con acento). */
+  draw: string;
+  fijo: string;
+  number2Digits: string;
+  centena: number;
+  decena: number;
+  unidad: number;
+}
+
+export interface ConsecutiveOccurrenceDto {
+  firstDraw: ConsecutiveDrawDto;
+  secondDraw: ConsecutiveDrawDto;
+  nextDraw: ConsecutiveDrawDto | null;
+  /** true solo si el segundo sorteo es el último registrado (D3 aún no se juega). */
+  isPending?: boolean;
+}
+
+interface ConsecutivePatternBaseDto {
+  sequence: string;
+  totalOccurrences: number;
+  totalWithNextDraw: number;
+  mostFrequentNextNumber: RankingItemDto | null;
+  mostFrequentNextDecena: RankingItemDto | null;
+  mostFrequentNextUnidad: RankingItemDto | null;
+  topNumbers: RankingItemDto[];
+}
+
+export interface ConsecutiveNumberSummaryDto extends ConsecutivePatternBaseDto {
+  allDecenas: RankingItemDto[];
+  allUnidades: RankingItemDto[];
+  /** Orden: más reciente primero. */
+  occurrences: ConsecutiveOccurrenceDto[];
+}
+
+export interface ConsecutiveDigitSummaryDto extends ConsecutivePatternBaseDto {
+  topDecenas: RankingItemDto[];
+  topUnidades: RankingItemDto[];
+  /** Últimas 10, más reciente primero. */
+  recentOccurrences: ConsecutiveOccurrenceDto[];
+}
+
+export interface ConvergentCandidateDto {
+  terminal: string;
+  decena: string;
+  unidad: string;
+  decenaPercentage: number;
+  unidadPercentage: number;
+  exactPercentage: number;
+  score: number;
+  isTripleMatch: boolean;
+}
+
+export type SampleConfidenceDto = 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE';
+
+export interface ConsecutiveResponseDto {
+  query: {
+    firstInput?: string;
+    secondInput?: string;
+    firstNumber: string;
+    secondNumber: string;
+    targetDraw: 'all' | 'dia' | 'noche';
+  };
+  sampleConfidence: { number: SampleConfidenceDto; decena: SampleConfidenceDto; unidad: SampleConfidenceDto };
+  decisionInsights: { candidates: ConvergentCandidateDto[]; isActiveInLatestDraw: boolean };
+  numberSummary: ConsecutiveNumberSummaryDto;
+  decenaSummary: ConsecutiveDigitSummaryDto;
+  unidadSummary: ConsecutiveDigitSummaryDto;
+}
+
+/* ---------- Sincronización: POST /pick3/sync, GET /pick3/sync/status, SSE ---------- */
+
+export type SyncJobStateDto = 'IDLE' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED';
+
+export interface SyncDrawSnapshotDto {
+  id: number;
+  fecha: string;
+  dia: string;
+  draw: 'Dia' | 'Noche';
+  fijo: string;
+  number2Digits: string;
+  decena: number;
+  unidad: number;
+}
+
+export interface DecisionContextDto {
+  penultimateDraw: SyncDrawSnapshotDto | null;
+  latestDraw: SyncDrawSnapshotDto | null;
+  areStrictlyConsecutive: boolean;
+  expectedNextTurn: { expectedDate: string; expectedDraw: 'Dia' | 'Noche' } | null;
+}
+
+export interface SyncExecutionResultDto {
+  syncId: string;
+  state: SyncJobStateDto;
+  mode: 'INCREMENTAL' | 'CUSTOM_RANGE';
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  range: { fromDate: string; toDate: string };
+  metrics: {
+    batchesRequested: number;
+    batchesFailed: number;
+    fetchedFromApi: number;
+    uniqueEvaluated: number;
+    insertedNew: number;
+    skippedExisting: number;
+  };
+  errors: string[];
+  decisionContext: DecisionContextDto;
+}
+
+export interface SyncProgressEventDto {
+  state: SyncJobStateDto;
+  percentage: number;
+  message: string;
+  currentBatch: number;
+  totalBatches: number;
+  insertedNew: number;
+  skippedExisting: number;
+  result?: SyncExecutionResultDto;
+}
+
+export interface SyncStatusResponseDto {
+  state: SyncJobStateDto;
+  progress: SyncProgressEventDto | null;
+  lastResult: SyncExecutionResultDto | null;
+  decisionContext: DecisionContextDto;
 }

@@ -1,9 +1,10 @@
-import { NumberHistoryResponseDto, NumberHistoryDrawDto, TransitionSummaryDto, TransitionEntryDto, RecentDaysResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawResponseDto, DrawsSnapshotResponseDto, DrawsSnapshotDrawDto } from '../dto/recent-days-response.dto';
+import { NumberHistoryResponseDto, NumberHistoryDrawDto, TransitionSummaryDto, TransitionEntryDto, RecentDaysResponseDto, ConsecutiveResponseDto, ConsecutiveDrawDto, ConsecutiveOccurrenceDto, RankingItemDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawResponseDto, DrawsSnapshotResponseDto, DrawsSnapshotDrawDto, DecisionContextDto, SyncDrawSnapshotDto, SyncExecutionResultDto, SyncProgressEventDto, SyncStatusResponseDto } from '../dto/recent-days-response.dto';
 import { NumberHistoryProfile, TransitionSummary, HistoryDraw } from '../../domain/models/number-history.model';
 import { TransitionEntry } from '../../domain/models/transition-entry.model';
 import { LatestDraw, DrawsSnapshot } from '../../domain/models/latest-draws.model';
 import { RecentDaysSummary } from '../../domain/models/recent-behavior.model';
-import { ConsecutiveAnalysis } from '../../domain/models/consecutive-analysis.model';
+import { ConsecutiveAnalysis, ConsecutiveDimension, ConsecutiveDraw, ConsecutiveOccurrence, RankingEntry } from '../../domain/models/consecutive-analysis.model';
+import { DecisionContext, DecisionDraw, SyncProgress, SyncResult, SyncStatusInfo } from '../../domain/models/sync.model';
 import { DaySummary } from '../../domain/models/temporal-summary.model';
 import { DateSummary } from '../../domain/models/temporal-summary.model';
 import { Draw } from '../../domain/models/draw.model';
@@ -136,10 +137,147 @@ export class Pick3AnalyticsMapper {
   }
 
   static toConsecutiveAnalysis(dto: ConsecutiveResponseDto): ConsecutiveAnalysis {
+    const { numberSummary, decenaSummary, unidadSummary } = dto;
     return {
-      numberSummary: this.toConsecutivePattern(dto.numberSummary),
-      decenaSummary: this.toConsecutivePattern(dto.decenaSummary),
-      unidadSummary: this.toConsecutivePattern(dto.unidadSummary)
+      firstNumber: dto.query.firstNumber,
+      secondNumber: dto.query.secondNumber,
+      targetDraw: dto.query.targetDraw ?? 'all',
+      sampleConfidence: {
+        exact: dto.sampleConfidence.number,
+        decena: dto.sampleConfidence.decena,
+        unidad: dto.sampleConfidence.unidad
+      },
+      candidates: (dto.decisionInsights?.candidates ?? []).map((c) => ({ ...c })),
+      isActiveInLatestDraw: dto.decisionInsights?.isActiveInLatestDraw ?? false,
+      exact: this.toConsecutiveDimension(numberSummary, {
+        decenas: numberSummary.allDecenas,
+        unidades: numberSummary.allUnidades,
+        occurrences: numberSummary.occurrences
+      }),
+      decenas: this.toConsecutiveDimension(decenaSummary, {
+        decenas: decenaSummary.topDecenas,
+        unidades: decenaSummary.topUnidades,
+        occurrences: decenaSummary.recentOccurrences
+      }),
+      unidades: this.toConsecutiveDimension(unidadSummary, {
+        decenas: unidadSummary.topDecenas,
+        unidades: unidadSummary.topUnidades,
+        occurrences: unidadSummary.recentOccurrences
+      })
+    };
+  }
+
+  /* ---------- Sincronización ---------- */
+
+  static toSyncResult(dto: SyncExecutionResultDto): SyncResult {
+    return {
+      syncId: dto.syncId,
+      state: dto.state,
+      mode: dto.mode,
+      durationMs: dto.durationMs,
+      range: { from: dto.range?.fromDate ?? '', to: dto.range?.toDate ?? '' },
+      fetched: dto.metrics?.fetchedFromApi ?? 0,
+      insertedNew: dto.metrics?.insertedNew ?? 0,
+      skippedExisting: dto.metrics?.skippedExisting ?? 0,
+      batchesFailed: dto.metrics?.batchesFailed ?? 0,
+      errors: dto.errors ?? [],
+      decisionContext: this.toDecisionContext(dto.decisionContext)
+    };
+  }
+
+  static toSyncProgress(dto: SyncProgressEventDto): SyncProgress {
+    return {
+      state: dto.state,
+      percentage: Math.max(0, Math.min(100, Math.round(dto.percentage ?? 0))),
+      message: dto.message ?? '',
+      insertedNew: dto.insertedNew ?? 0,
+      skippedExisting: dto.skippedExisting ?? 0
+    };
+  }
+
+  static toSyncStatus(dto: SyncStatusResponseDto): SyncStatusInfo {
+    return {
+      state: dto.state,
+      progress: dto.progress ? this.toSyncProgress(dto.progress) : null,
+      lastResult: dto.lastResult ? this.toSyncResult(dto.lastResult) : null,
+      decisionContext: this.toDecisionContext(dto.decisionContext)
+    };
+  }
+
+  static toDecisionContext(dto: DecisionContextDto | null | undefined): DecisionContext {
+    return {
+      penultimate: this.toDecisionDraw(dto?.penultimateDraw),
+      latest: this.toDecisionDraw(dto?.latestDraw),
+      areStrictlyConsecutive: dto?.areStrictlyConsecutive ?? false,
+      expectedNext: dto?.expectedNextTurn
+        ? {
+            date: this.toIsoDate(dto.expectedNextTurn.expectedDate) ?? dto.expectedNextTurn.expectedDate,
+            shift: this.toShift(dto.expectedNextTurn.expectedDraw)
+          }
+        : null
+    };
+  }
+
+  private static toDecisionDraw(dto: SyncDrawSnapshotDto | null | undefined): DecisionDraw | null {
+    if (!dto) return null;
+    return {
+      id: dto.id,
+      date: this.toIsoDate(dto.fecha) ?? dto.fecha,
+      dayName: dto.dia ?? '',
+      shift: this.toShift(dto.draw),
+      number: String(dto.fijo ?? '').padStart(3, '0'),
+      terminal: (dto.number2Digits ?? this.terminalOf(dto.fijo)).padStart(2, '0')
+    };
+  }
+
+  private static toConsecutiveDimension(
+    pattern: {
+      sequence: string;
+      totalOccurrences: number;
+      totalWithNextDraw: number;
+      mostFrequentNextNumber: RankingItemDto | null;
+      mostFrequentNextDecena: RankingItemDto | null;
+      mostFrequentNextUnidad: RankingItemDto | null;
+      topNumbers: RankingItemDto[];
+    },
+    extra: { decenas: RankingItemDto[]; unidades: RankingItemDto[]; occurrences: ConsecutiveOccurrenceDto[] }
+  ): ConsecutiveDimension {
+    return {
+      sequence: pattern.sequence,
+      totalOccurrences: pattern.totalOccurrences,
+      totalWithNextDraw: pattern.totalWithNextDraw,
+      mostFrequentNumber: this.toRankingEntry(pattern.mostFrequentNextNumber),
+      mostFrequentDecena: this.toRankingEntry(pattern.mostFrequentNextDecena),
+      mostFrequentUnidad: this.toRankingEntry(pattern.mostFrequentNextUnidad),
+      topNumbers: (pattern.topNumbers ?? []).map((r) => ({ ...r })),
+      topDecenas: (extra.decenas ?? []).map((r) => ({ ...r })),
+      topUnidades: (extra.unidades ?? []).map((r) => ({ ...r })),
+      occurrences: (extra.occurrences ?? []).map((o) => this.toConsecutiveOccurrence(o))
+    };
+  }
+
+  private static toRankingEntry(entry: RankingItemDto | null | undefined): RankingEntry | null {
+    return entry ? { value: entry.value, count: entry.count, percentage: entry.percentage } : null;
+  }
+
+  private static toConsecutiveOccurrence(dto: ConsecutiveOccurrenceDto): ConsecutiveOccurrence {
+    return {
+      first: this.toConsecutiveDraw(dto.firstDraw),
+      second: this.toConsecutiveDraw(dto.secondDraw),
+      next: dto.nextDraw ? this.toConsecutiveDraw(dto.nextDraw) : null,
+      isPending: dto.isPending === true
+    };
+  }
+
+  private static toConsecutiveDraw(dto: ConsecutiveDrawDto): ConsecutiveDraw {
+    return {
+      id: dto.id,
+      date: this.toIsoDate(dto.fecha) ?? '',
+      shift: this.toShift(dto.draw),
+      number: String(dto.fijo ?? '').padStart(3, '0'),
+      terminal: (dto.number2Digits ?? this.terminalOf(dto.fijo)).padStart(2, '0'),
+      decena: dto.decena,
+      unidad: dto.unidad
     };
   }
 
@@ -221,23 +359,6 @@ export class Pick3AnalyticsMapper {
       decena,
       unidad,
       corrido: d.corrido ?? ''
-    };
-  }
-
-  private static toConsecutivePattern(pattern: any) {
-    return {
-      sequence: pattern.sequence,
-      totalOccurrences: pattern.totalOccurrences,
-      totalWithNextDraw: pattern.totalWithNextDraw,
-      mostFrequentNextNumber: pattern.mostFrequentNextNumber,
-      mostFrequentNextDecena: pattern.mostFrequentNextDecena,
-      mostFrequentNextUnidad: pattern.mostFrequentNextUnidad,
-      occurrences: pattern.occurrences.map((occ: any) => ({
-        draw1: occ.draw1,
-        draw2: occ.draw2,
-        draw3: occ.draw3,
-        status: occ.status as 'complete' | 'pending'
-      }))
     };
   }
 

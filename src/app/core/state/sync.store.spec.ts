@@ -34,10 +34,7 @@ class FakeRepository {
 function setup(): { store: SyncStore; repo: FakeRepository } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        providers: [
-            SyncStore,
-            { provide: Pick3AnalyticsRepository, useClass: FakeRepository }
-        ]
+        providers: [SyncStore, { provide: Pick3AnalyticsRepository, useClass: FakeRepository }]
     });
     const store = TestBed.inject(SyncStore);
     const repo = TestBed.inject(Pick3AnalyticsRepository) as unknown as FakeRepository;

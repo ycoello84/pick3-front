@@ -4,13 +4,14 @@ import { firstValueFrom } from 'rxjs';
 import { Pick3AnalyticsRepository } from '../../domain/repositories/pick3-analytics.repository';
 import { RecentDaysSummary } from '../../domain/models/recent-behavior.model';
 import { NumberHistoryProfile } from '../../domain/models/number-history.model';
-import { ConsecutiveAnalysis } from '../../domain/models/consecutive-analysis.model';
+import { ConsecutiveAnalysis, TargetDraw } from '../../domain/models/consecutive-analysis.model';
+import { SyncResult, SyncStatusInfo } from '../../domain/models/sync.model';
 import { DaySummary } from '../../domain/models/temporal-summary.model';
 import { DateSummary } from '../../domain/models/temporal-summary.model';
 import { Draw, CreateDrawRequest } from '../../domain/models/draw.model';
 import { API_ENDPOINTS } from '../../core/config/api-endpoints.const';
 import { Pick3AnalyticsMapper } from '../mappers/pick3-analytics.mapper';
-import { RecentDaysResponseDto, NumberHistoryResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawRequestDto, CreateDrawResponseDto, DrawsSnapshotResponseDto } from '../dto/recent-days-response.dto';
+import { RecentDaysResponseDto, NumberHistoryResponseDto, ConsecutiveResponseDto, DaySummaryResponseDto, DateSummaryResponseDto, CreateDrawRequestDto, CreateDrawResponseDto, DrawsSnapshotResponseDto, SyncExecutionResultDto, SyncStatusResponseDto } from '../dto/recent-days-response.dto';
 import { DrawsSnapshot } from '../../domain/models/latest-draws.model';
 import { invalidateCache } from '../../core/http/get-cache.interceptor';
 
@@ -32,10 +33,14 @@ export class HttpPick3AnalyticsRepository implements Pick3AnalyticsRepository {
     return Pick3AnalyticsMapper.toNumberHistoryDomain(dto);
   }
 
-  async getConsecutiveAnalysis(first: string, second: string): Promise<ConsecutiveAnalysis> {
+  async getConsecutiveAnalysis(first: string, second: string, targetDraw: TargetDraw = 'all'): Promise<ConsecutiveAnalysis> {
     const dto = await firstValueFrom(
-      this.http.get<ConsecutiveResponseDto>(API_ENDPOINTS.CONSECUTIVE, { params: { first, second } })
+      this.http.get<ConsecutiveResponseDto>(API_ENDPOINTS.CONSECUTIVE, { params: { first, second, targetDraw } })
     );
+    if (!dto || typeof dto !== 'object' || !('numberSummary' in dto)) {
+      // En producción vercel.json reescribe /api/* a index.html (200 + HTML).
+      throw new Error('Respuesta inesperada del servidor');
+    }
     return Pick3AnalyticsMapper.toConsecutiveAnalysis(dto);
   }
 
@@ -74,14 +79,23 @@ export class HttpPick3AnalyticsRepository implements Pick3AnalyticsRepository {
     return Pick3AnalyticsMapper.toCreateDraw(response);
   }
 
-  async syncFromApi(): Promise<string> {
-    const text = await firstValueFrom(this.http.get(API_ENDPOINTS.SYNC_FROM_API, { responseType: 'text' }));
-    // En produccion vercel.json reescribe todas las rutas a index.html:
-    // si la respuesta no empieza por OK, probablemente es HTML, no el backend.
-    if (!text || !text.trimStart().toUpperCase().startsWith('OK')) {
+  async syncFromApi(): Promise<SyncResult> {
+    const dto = await firstValueFrom(this.http.post<SyncExecutionResultDto>(API_ENDPOINTS.SYNC, {}));
+    // En producción vercel.json reescribe todas las rutas a index.html: si no llega el
+    // resultado estructurado, no es el backend y no hay que dar la sincronización por buena.
+    if (!dto || typeof dto !== 'object' || !dto.metrics || !dto.decisionContext) {
       throw new Error('Respuesta inesperada del servidor de sincronización');
     }
-    return text;
+    invalidateCache();
+    return Pick3AnalyticsMapper.toSyncResult(dto);
+  }
+
+  async getSyncStatus(): Promise<SyncStatusInfo> {
+    const dto = await firstValueFrom(this.http.get<SyncStatusResponseDto>(API_ENDPOINTS.SYNC_STATUS));
+    if (!dto || typeof dto !== 'object' || !dto.decisionContext) {
+      throw new Error('Respuesta inesperada del servidor');
+    }
+    return Pick3AnalyticsMapper.toSyncStatus(dto);
   }
 
   async getDrawsSnapshot(days = 60): Promise<DrawsSnapshot> {

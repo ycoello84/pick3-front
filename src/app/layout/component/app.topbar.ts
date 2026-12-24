@@ -1,4 +1,4 @@
-import { Component, inject, effect, computed, signal, OnDestroy } from '@angular/core';
+import { Component, inject, effect, signal, computed, OnDestroy } from '@angular/core';
 import { MenuItem } from 'primeng/api';
 import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -12,23 +12,12 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { AppConfigurator } from './app.configurator';
 import { LayoutService } from '../service/layout.service';
 import { GlobalContextStore } from '../../core/state/global-context.store';
-import { SyncStore, syncClockTick } from '../../core/state/sync.store';
+import { SyncStore } from '../../core/state/sync.store';
 
 @Component({
     selector: 'app-topbar',
     standalone: true,
-    imports: [
-        RouterModule,
-        CommonModule,
-        FormsModule,
-        StyleClassModule,
-        InputTextModule,
-        IconFieldModule,
-        SelectButtonModule,
-        ButtonModule,
-        ProgressBarModule,
-        AppConfigurator
-    ],
+    imports: [RouterModule, CommonModule, FormsModule, StyleClassModule, InputTextModule, IconFieldModule, SelectButtonModule, ButtonModule, ProgressBarModule, AppConfigurator],
     template: ` <div class="layout-topbar">
         <div class="layout-topbar-logo-container">
             <button class="layout-menu-button layout-topbar-action" (click)="layoutService.onMenuToggle()">
@@ -46,46 +35,33 @@ import { SyncStore, syncClockTick } from '../../core/state/sync.store';
         <div class="layout-topbar-search">
             <p-iconfield>
                 <i class="pi pi-search layout-topbar-search-icon"></i>
-                <input
-                    pInputText
-                    type="text"
-                    [(ngModel)]="searchQuery"
-                    (keydown.enter)="onSearchEnter()"
-                    placeholder="Buscar terminal (00-999)..."
-                    maxlength="3"
-                />
+                <input pInputText type="text" [(ngModel)]="searchQuery" (keydown.enter)="onSearchEnter()" placeholder="Buscar terminal (00-999)..." maxlength="3" />
             </p-iconfield>
         </div>
 
         <div class="layout-topbar-turn">
-            <p-selectbutton
-                [(ngModel)]="turnFilter"
-                [options]="turnOptions"
-                optionLabel="label"
-                optionValue="value"
-                (onChange)="onTurnChange($event)"
-            ></p-selectbutton>
+            <p-selectbutton [(ngModel)]="turnFilter" [options]="turnOptions" optionLabel="label" optionValue="value" (onChange)="onTurnChange($event)"></p-selectbutton>
         </div>
 
         <div class="layout-topbar-actions">
             <p-button
-                [label]="sync.isBusy() ? 'Actualizando… ' + elapsed() : 'Actualizar'"
-                icon="pi pi-refresh"
-                [class.pi-spin]="sync.isBusy()"
+                [label]="syncButtonLabel()"
+                [icon]="sync.isBusy() ? 'pi pi-refresh pi-spin' : 'pi pi-refresh'"
                 [disabled]="sync.isBusy()"
                 [rounded]="true"
                 size="small"
                 ariaLabel="Actualizar tiradas"
+                [title]="syncButtonTitle()"
                 styleClass="topbar-sync"
                 (onClick)="sync.start()"
             ></p-button>
             @if (sync.isBusy()) {
-                <p-progressbar mode="indeterminate" class="topbar-sync-progress" />
+                <p-progressbar [mode]="sync.progress() ? 'determinate' : 'indeterminate'" [value]="sync.progress()?.percentage ?? 0" [showValue]="false" class="topbar-sync-progress" />
             }
             <span class="sr-only" aria-live="polite">{{ syncAnnouncement() }}</span>
             <div class="layout-config-menu">
                 <button type="button" class="layout-topbar-action" (click)="toggleDarkMode()">
-                    <i [ngClass]="{ 'pi': true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
+                    <i [ngClass]="{ pi: true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
                 </button>
                 <div class="relative">
                     <button
@@ -137,17 +113,30 @@ export class AppTopbar implements OnDestroy {
     searchQuery = '';
     turnFilter: 'all' | 'dia' | 'noche' = 'all';
 
+    /** Se incrementa cada segundo solo mientras la sincronización está activa. */
     private readonly tick = signal(0);
     private timer: ReturnType<typeof setInterval> | null = null;
 
-    readonly elapsed = computed(() => {
-        this.tick(); // reacciona al avance del contador
-        const startedAt = this.sync.startedAt();
-        if (!startedAt) return '0:00';
-        const total = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-        const m = Math.floor(total / 60);
-        const s = String(total % 60).padStart(2, '0');
-        return `${m}:${s}`;
+    readonly syncButtonLabel = computed(() => {
+        if (!this.sync.isBusy()) return 'Actualizar';
+        this.tick(); // el label avanza cada segundo solo durante la actualización
+        const pct = this.sync.progress()?.percentage;
+        return pct !== undefined ? `Actualizando… ${pct}%` : `Actualizando… ${this.sync.elapsed()}`;
+    });
+
+    readonly syncButtonTitle = computed(() => {
+        switch (this.sync.status()) {
+            case 'idle':
+                return 'Descargar las últimas tiradas desde la fuente externa';
+            case 'success':
+                return `Actualizado: ${this.sync.newDraws()} tiradas nuevas`;
+            case 'no-changes':
+                return 'No se detectaron tiradas nuevas';
+            case 'error':
+                return this.sync.errorMessage() ?? 'No se pudo actualizar';
+            default:
+                return 'Actualización en curso';
+        }
     });
 
     readonly syncAnnouncement = computed(() => {
@@ -177,8 +166,8 @@ export class AppTopbar implements OnDestroy {
         effect(() => {
             this.turnFilter = this.globalContext.drawFilter();
         });
-        // Contador de tiempo transcurrido mientras la sincronización está activa.
-        // Mantiene vivo también el contador compartido (SyncStore.elapsed) para /operations.
+        // El contador solo corre mientras hay sincronización activa:
+        // con la aplicación en reposo no se hace ningún trabajo por segundo.
         effect(() => {
             if (this.sync.isBusy()) {
                 this.startTimer();
@@ -192,7 +181,9 @@ export class AppTopbar implements OnDestroy {
         if (this.timer) return;
         this.timer = setInterval(() => {
             this.tick.update((v) => v + 1);
-            syncClockTick.update((v) => v + 1);
+            // Renueva SyncStore.elapsed para que /operations también avance.
+            // Solo existe durante la sincronización, nunca en reposo.
+            this.sync.notifyClockTick();
         }, 1000);
     }
 
